@@ -1,0 +1,205 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ─────────────────────────────────────────────
+// USERS
+// ─────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  supabaseId    String    @unique
+  email         String    @unique
+  name          String?
+  role          UserRole  @default(USER)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  folders       Folder[]
+  sessions      ResearchSession[]
+
+  @@index([supabaseId])
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+// ─────────────────────────────────────────────
+// FOLDERS
+// ─────────────────────────────────────────────
+
+model Folder {
+  id          String    @id @default(cuid())
+  name        String
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isAutoNamed Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  sessions    ResearchSession[]
+
+  @@index([userId])
+}
+
+// ─────────────────────────────────────────────
+// RESEARCH SESSIONS
+// ─────────────────────────────────────────────
+
+model ResearchSession {
+  id            String          @id @default(cuid())
+  title         String
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  folderId      String?
+  folder        Folder?         @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  path          ResearchPath
+  status        SessionStatus   @default(PENDING)
+  budget        Int?
+  category      String?
+  location      String?
+  canvasData    Json?
+  canvasVersion Int             @default(0)
+  jobId         String?
+  questionAnswers Json?         // stores answers from question cards
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  messages      Message[]
+  subTasks      SubTask[]
+  canvasSnaps   CanvasSnapshot[]
+  feedback      SessionFeedback?
+
+  @@index([userId])
+  @@index([folderId])
+  @@index([status])
+}
+
+enum ResearchPath {
+  IDEA
+  NICHE
+}
+
+enum SessionStatus {
+  PENDING
+  QUESTIONING  // question cards being answered
+  RUNNING      // job in progress
+  COMPLETED
+  FAILED
+}
+
+// ─────────────────────────────────────────────
+// MESSAGES (Chat)
+// ─────────────────────────────────────────────
+
+model Message {
+  id          String      @id @default(cuid())
+  sessionId   String
+  session     ResearchSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role        MessageRole
+  content     String      @db.Text
+  metadata    Json?       // for question card messages: { type: 'question', questionId: '...' }
+  createdAt   DateTime    @default(now())
+
+  @@index([sessionId])
+  @@index([createdAt])
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+// ─────────────────────────────────────────────
+// SUB TASKS
+// ─────────────────────────────────────────────
+
+model SubTask {
+  id          String        @id @default(cuid())
+  sessionId   String
+  session     ResearchSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  taskType    SubTaskType
+  status      SubTaskStatus @default(PENDING)
+  result      Json?
+  error       String?
+  startedAt   DateTime?
+  completedAt DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([sessionId])
+  @@index([taskType])
+}
+
+enum SubTaskType {
+  MARKET_SIZE
+  COMPETITOR_SCRAPE
+  SEO_KEYWORDS
+  REVIEW_MINING
+  SOCIAL_TRENDS
+  SUPPLIER_SEARCH
+  CAC_ESTIMATE
+  SCORING
+}
+
+enum SubTaskStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+// ─────────────────────────────────────────────
+// CANVAS SNAPSHOTS
+// ─────────────────────────────────────────────
+
+model CanvasSnapshot {
+  id          String          @id @default(cuid())
+  sessionId   String
+  session     ResearchSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  version     Int
+  data        Json
+  storagePath String?
+  createdAt   DateTime        @default(now())
+
+  @@index([sessionId])
+}
+
+// ─────────────────────────────────────────────
+// ADMIN CONFIG
+// ─────────────────────────────────────────────
+
+model AdminConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  label     String?
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+}
+
+// ─────────────────────────────────────────────
+// SESSION FEEDBACK
+// ─────────────────────────────────────────────
+
+model SessionFeedback {
+  id          String          @id @default(cuid())
+  sessionId   String          @unique
+  session     ResearchSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  rating      Int             // 1-5 stars
+  feedback    String?         @db.Text
+  createdAt   DateTime        @default(now())
+
+  @@index([sessionId])
+  @@index([rating])
+}

@@ -1,0 +1,19 @@
+{
+  "name": "arine-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch index.ts",
+    "worker": "bun --watch workers/index.ts",
+    "sse": "bun --watch sse/server.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.9.0",
+    "bullmq": "^5.34.0",
+    "ioredis": "^5.4.2",
+    "puppeteer": "^23.11.1"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}
